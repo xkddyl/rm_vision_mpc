@@ -13,11 +13,16 @@ class FeedbackStateEstimator
 {
 public:
   explicit FeedbackStateEstimator(MpcLimits limits={}): limits_(limits) {}
-  void clear() {samples_.clear(); ready_=false; output_ns_=0; limited_=false;}
+  void clear()
+  {
+    samples_.clear(); ready_=false; direct_rates_=false;
+    output_ns_=0; limited_=false;
+  }
   bool model_limited() const {return limited_;}
   MpcInitialState raw_fit() const {return raw_;}
   void add(std::uint64_t ns,double yaw,double pitch)
   {
+    direct_rates_=false;
     if (!std::isfinite(yaw) || !std::isfinite(pitch)) {clear(); return;}
     if (!samples_.empty()) {
       const auto & last=samples_.back();
@@ -35,9 +40,37 @@ public:
     while (samples_.size()>1 && ns-samples_.front().ns>50000000ULL) {samples_.pop_front();}
     ready_=samples_.size()>=3 && ns-samples_.front().ns>=20000000ULL;
   }
+  void add_measured(
+    std::uint64_t ns,double yaw,double pitch,double yaw_speed,double pitch_speed)
+  {
+    if (!std::isfinite(yaw) || !std::isfinite(pitch) ||
+      !std::isfinite(yaw_speed) || !std::isfinite(pitch_speed) ||
+      std::abs(yaw_speed)>limits_.yaw_speed ||
+      std::abs(pitch_speed)>limits_.pitch_speed)
+    {
+      clear();
+      return;
+    }
+    raw_={std::remainder(yaw,2.0*std::acos(-1.0)),pitch,yaw_speed,pitch_speed};
+    output_=raw_;
+    output_ns_=ns;
+    limited_=false;
+    ready_=true;
+    direct_rates_=true;
+  }
   MpcInitialState at(std::uint64_t now_ns)
   {
     if (!ready_) {throw std::domain_error("feedback_velocity_warmup");}
+    if (direct_rates_) {
+      if (now_ns<output_ns_ || now_ns-output_ns_>20000000ULL) {
+        throw std::domain_error("feedback_transport_stale");
+      }
+      const double dt=double(now_ns-output_ns_)*1e-9;
+      return {
+        std::remainder(output_.yaw+output_.yaw_speed*dt,2.0*std::acos(-1.0)),
+        output_.pitch+output_.pitch_speed*dt,
+        output_.yaw_speed,output_.pitch_speed};
+    }
     const auto last=samples_.back().ns;
     if (now_ns<last || now_ns-last>20000000ULL) {
       throw std::domain_error("feedback_transport_stale");
@@ -87,6 +120,7 @@ private:
   MpcLimits limits_;
   std::deque<Sample> samples_;
   bool ready_=false,limited_=false;
+  bool direct_rates_=false;
   std::uint64_t output_ns_=0;
   MpcInitialState output_,raw_;
 };

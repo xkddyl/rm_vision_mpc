@@ -55,6 +55,41 @@ private:
   uint32_t crc_errors_ = 0;
 };
 
+class ExtendedReceivePacketParser
+{
+public:
+  bool push(uint8_t byte, ExtendedReceivePacket & packet)
+  {
+    if (used_ == 0 && byte != 0x5B) return false;
+    bytes_[used_++] = byte;
+    if (used_ != bytes_.size()) return false;
+
+    if (crc16::Verify_CRC16_Check_Sum(bytes_.data(), bytes_.size())) {
+      packet = decodeExtendedReceivePacket(bytes_.data());
+      used_ = 0;
+      ++frames_;
+      return true;
+    }
+
+    ++crc_errors_;
+    std::size_t next = 1;
+    while (next < used_ && bytes_[next] != 0x5B) ++next;
+    used_ -= next;
+    std::memmove(bytes_.data(), bytes_.data() + next, used_);
+    return false;
+  }
+
+  void reset() { used_ = 0; }
+  uint32_t frames() const { return frames_; }
+  uint32_t crc_errors() const { return crc_errors_; }
+
+private:
+  std::array<uint8_t, sizeof(ExtendedReceivePacket)> bytes_{};
+  std::size_t used_ = 0;
+  uint32_t frames_ = 0;
+  uint32_t crc_errors_ = 0;
+};
+
 template<typename Write>
 void sendPacketFully(const std::vector<uint8_t> & packet, Write write)
 {

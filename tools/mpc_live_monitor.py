@@ -26,7 +26,8 @@ class Monitor(Node):
             'yaw_reference_rad', 'yaw_command_rad', 'yaw_feedback_rad',
             'pitch_reference_rad', 'pitch_command_rad', 'pitch_feedback_rad',
             'yaw_speed_rad_s', 'pitch_speed_rad_s', 'yaw_acc_rad_s2', 'pitch_acc_rad_s2',
-            'yaw_error_deg', 'pitch_error_deg']
+            'yaw_error_deg', 'pitch_error_deg',
+            'yaw_rate_feedback_rad_s', 'pitch_rate_feedback_rad_s']
         self.pubs = {name: self.create_publisher(Float64, '/mpc_monitor/' + name, 10)
                      for name in self.names}
         for msg, topic, callback in [
@@ -35,6 +36,7 @@ class Monitor(Node):
             (TFMessage, '/tf', self.tf),
             (Float64MultiArray, '/serial_driver/trajectory', self.trajectory),
             (Float64MultiArray, '/serial_driver/reference_debug', self.reference),
+            (Float64MultiArray, '/serial_driver/gimbal_rate', self.gimbal_rate),
             (String, '/serial_driver/planner_status', self.planner)]:
             self.create_subscription(msg, topic, callback, qos_profile_sensor_data)
         output.parent.mkdir(parents=True, exist_ok=True)
@@ -79,6 +81,10 @@ class Monitor(Node):
         if len(msg.data) == 4:
             self.store('reference', list(msg.data))
 
+    def gimbal_rate(self, msg):
+        if len(msg.data) >= 3:
+            self.store('gimbal_rate', list(msg.data[:3]))
+
     def tick(self):
         row = {name: float('nan') for name in self.names}
         row.update(time_s=time.monotonic()-self.started, planner_status=self.status,
@@ -98,6 +104,10 @@ class Monitor(Node):
             if row['feedback_age_ms'] <= 50.:
                 row['yaw_feedback_rad'], row['pitch_feedback_rad'] = feedback[:2]
         command = self.latest('a6')
+        gimbal_rate = self.latest('gimbal_rate')
+        if gimbal_rate:
+            row['yaw_rate_feedback_rad_s'] = gimbal_rate[0]
+            row['pitch_rate_feedback_rad_s'] = gimbal_rate[1]
         if command:
             row['a6_age_ms'], row['a6_ttl_ms'] = command[3:5]
             received = self.state['a6'][0]

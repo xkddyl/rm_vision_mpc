@@ -35,8 +35,12 @@ inline std::string plan_json(const PlannedState & p)
 struct FeedbackObservation
 {
   bool available=false;
+  bool rates_available=false;
   std::uint64_t received_steady_ns=0, counter=0;
   double roll=0, pitch=0, yaw=0;
+  double roll_rate=0, pitch_rate=0, yaw_rate=0;
+  std::uint32_t mcu_time_ms=0;
+  std::uint16_t extended_sequence=0;
 };
 struct MpcFrameDiagnostics
 {
@@ -125,7 +129,12 @@ inline std::string frame_json(const MpcFrameDiagnostics & f)
   if (f.feedback.available && f.origin_steady_ns>=f.feedback.received_steady_ns) {
     s<<json_number(double(f.origin_steady_ns-f.feedback.received_steady_ns)/1e6);
   } else {s<<"null";}
-  s<<",\"motor_speed_available\":false,\"imu_sample_age_available\":false,\"rc_mode_available\":false}"
+  s<<",\"rate_available\":"<<(f.feedback.rates_available?"true":"false")
+   <<",\"rpy_rate\":["<<json_number(f.feedback.roll_rate)<<','
+   <<json_number(f.feedback.pitch_rate)<<','<<json_number(f.feedback.yaw_rate)
+   <<"],\"mcu_time_ms\":"<<f.feedback.mcu_time_ms
+   <<",\"extended_sequence\":"<<f.feedback.extended_sequence
+   <<",\"motor_speed_available\":false,\"imu_sample_age_available\":false,\"rc_mode_available\":false}"
    <<",\"reason\":"<<json_string(f.reason)<<'}';
   return s.str();
 }

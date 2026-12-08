@@ -52,6 +52,23 @@ struct ReceivePacket
   uint16_t checksum = 0;
 } __attribute__((packed));
 
+struct ExtendedReceivePacket
+{
+  uint8_t header = 0x5B;
+  uint8_t detect_color : 1;
+  bool reset_tracker : 1;
+  uint8_t reserved : 6;
+  uint16_t sequence = 0;
+  int16_t roll = 0;
+  int16_t pitch = 0;
+  int16_t yaw = 0;
+  int16_t yaw_rate = 0;
+  int16_t pitch_rate = 0;
+  int16_t roll_rate = 0;
+  uint32_t mcu_time_ms = 0;
+  uint16_t checksum = 0;
+} __attribute__((packed));
+
 struct SendPacket
 {
   uint8_t header = 0xA5;
@@ -74,7 +91,9 @@ struct SendPacket
 } __attribute__((packed));
 
 constexpr std::size_t RECEIVE_PACKET_SIZE = 16;
+constexpr std::size_t EXTENDED_RECEIVE_PACKET_SIZE = 22;
 constexpr std::size_t SEND_PACKET_SIZE = 26;
+static_assert(sizeof(ExtendedReceivePacket) == EXTENDED_RECEIVE_PACKET_SIZE);
 
 inline int16_t readInt16Le(const uint8_t * data)
 {
@@ -88,6 +107,20 @@ inline void writeInt16Le(uint8_t * data, int16_t value)
   const uint16_t bits = static_cast<uint16_t>(value);
   data[0] = static_cast<uint8_t>(bits);
   data[1] = static_cast<uint8_t>(bits >> 8);
+}
+
+inline uint16_t readUint16Le(const uint8_t * data)
+{
+  return static_cast<uint16_t>(data[0]) |
+    (static_cast<uint16_t>(data[1]) << 8);
+}
+
+inline uint32_t readUint32Le(const uint8_t * data)
+{
+  return static_cast<uint32_t>(data[0]) |
+    (static_cast<uint32_t>(data[1]) << 8) |
+    (static_cast<uint32_t>(data[2]) << 16) |
+    (static_cast<uint32_t>(data[3]) << 24);
 }
 
 // Called only after a complete frame has passed CRC validation.
@@ -106,6 +139,25 @@ inline ReceivePacket decodeReceivePacket(const uint8_t * data)
   packet.aim_z = readInt16Le(data + 12);
   packet.checksum = static_cast<uint16_t>(data[14]) |
     (static_cast<uint16_t>(data[15]) << 8);
+  return packet;
+}
+
+inline ExtendedReceivePacket decodeExtendedReceivePacket(const uint8_t * data)
+{
+  ExtendedReceivePacket packet{};
+  packet.header = data[0];
+  packet.detect_color = data[1] & 0x01u;
+  packet.reset_tracker = (data[1] & 0x02u) != 0;
+  packet.reserved = data[1] >> 2;
+  packet.sequence = readUint16Le(data + 2);
+  packet.roll = readInt16Le(data + 4);
+  packet.pitch = readInt16Le(data + 6);
+  packet.yaw = readInt16Le(data + 8);
+  packet.yaw_rate = readInt16Le(data + 10);
+  packet.pitch_rate = readInt16Le(data + 12);
+  packet.roll_rate = readInt16Le(data + 14);
+  packet.mcu_time_ms = readUint32Le(data + 16);
+  packet.checksum = readUint16Le(data + 20);
   return packet;
 }
 

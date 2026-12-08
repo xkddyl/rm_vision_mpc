@@ -14,6 +14,27 @@ int main()
   check(!c.los_hold_tracked_armor);
   const auto legacy=build_reference_window(t,.01,c);
   check(std::abs(legacy.front().yaw-legacy.back().yaw)>.001);
+  auto production=c;production.feedback_origin=false;
+  ReferenceTarget moving;moving.x=2.;moving.y=0.;moving.z=.1;moving.yaw=0.;
+  moving.v_yaw=4.;moving.radius_1=.8;moving.radius_2=.8;moving.armors_num=4;
+  ReferenceTrace production_trace;
+  const auto centered=build_reference_window(moving,.01,production,&production_trace);
+  check(centered.size()==100 && production_trace.armor_indices.size()==100);
+  const int locked=production_trace.armor_indices.front();
+  for(int armor:production_trace.armor_indices) {
+    check(armor==locked);
+  }
+  production.locked_armor=2;
+  const auto persistent=build_reference_window(moving,.01,production,&production_trace);
+  check(persistent.size()==100);
+  for(int armor:production_trace.armor_indices) {
+    check(armor==2);
+  }
+  production.locked_armor=4;
+  bool bad_lock=false;
+  try {build_reference_window(moving,.01,production);}
+  catch(const std::invalid_argument &) {bad_lock=true;}
+  check(bad_lock);
   c.los_hold_tracked_armor=true;ReferenceTrace trace;
   for(unsigned i=0;i<80;++i) {
     // Keep the tracked plate fixed while the vehicle-model phase and other

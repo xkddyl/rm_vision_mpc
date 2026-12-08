@@ -54,9 +54,15 @@ def generate_launch_description():
     serial_config = parameters["/serial_driver"]["ros__parameters"]
     tuning_arguments = [
         ("mpc_frame_diagnostics", "diagnostics.mpc_frame", False, bool),
-        ("mpc_reference_progression", "mpc.reference_progression", False, bool),
+        ("mpc_planning_period_ms", "mpc.planning_period_ms", 10.0, float),
         ("aim_reference_mode", "aim.reference_mode", "ballistic", str),
         ("los_hold_tracked_armor", "aim.los_hold_tracked_armor", False, bool),
+        ("detection_freshness_timeout_ms", "aim.detection_freshness_timeout_ms", 60.0, float),
+        ("detection_max_image_radius_px", "aim.detection_max_image_radius_px", 240.0, float),
+        ("reacquire_required_frames", "aim.reacquire_required_frames", 3, int),
+        ("target_yaw_reversal_window_ms", "aim.target_yaw_reversal_window_ms", 500.0, float),
+        ("target_yaw_unstable_hold_ms", "aim.target_yaw_unstable_hold_ms", 300.0, float),
+        ("target_yaw_max_reversals", "aim.target_yaw_max_reversals", 2, int),
         ("mpc_angle_weight", "mpc.angle_weight", 30.0, float),
         ("mpc_speed_weight", "mpc.speed_weight", 0.8, float),
         ("mpc_acceleration_weight", "mpc.acceleration_weight", 0.04, float),

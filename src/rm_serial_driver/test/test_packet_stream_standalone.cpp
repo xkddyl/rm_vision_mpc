@@ -14,6 +14,8 @@
 #include "rm_serial_driver/trajectory_packet.hpp"
 
 using rm_serial_driver::fromVector;
+using rm_serial_driver::ExtendedReceivePacket;
+using rm_serial_driver::ExtendedReceivePacketParser;
 using rm_serial_driver::ReceivePacket;
 using rm_serial_driver::ReceivePacketParser;
 using rm_serial_driver::sendPacketFully;
@@ -32,6 +34,26 @@ static std::vector<uint8_t> feedback()
   ReceivePacket p{};
   p.roll = 0x5A;  // A header byte inside a valid payload must not resynchronize it.
   p.pitch = -20; p.yaw = 100;
+  std::vector<uint8_t> bytes(sizeof(p));
+  std::memcpy(bytes.data(), &p, sizeof(p));
+  crc16::Append_CRC16_Check_Sum(bytes.data(), bytes.size());
+  return bytes;
+}
+
+static std::vector<uint8_t> extended_feedback()
+{
+  ExtendedReceivePacket p{};
+  p.header = 0x5B;
+  p.detect_color = 1;
+  p.reset_tracker = false;
+  p.sequence = 0x1234;
+  p.roll = 12;
+  p.pitch = -20;
+  p.yaw = 100;
+  p.yaw_rate = 123;
+  p.pitch_rate = -45;
+  p.roll_rate = 7;
+  p.mcu_time_ms = 0x12345678;
   std::vector<uint8_t> bytes(sizeof(p));
   std::memcpy(bytes.data(), &p, sizeof(p));
   crc16::Append_CRC16_Check_Sum(bytes.data(), bytes.size());
@@ -100,6 +122,33 @@ int main()
   parser.push(0x5A, out); parser.reset();
   for (auto byte : frame) parser.push(byte, out);
   assert(parser.frames() == 129);
+
+  const auto extended_frame = extended_feedback();
+  assert(extended_frame.size() == 22 && extended_frame[0] == 0x5B);
+  for (std::size_t split = 1; split < extended_frame.size(); ++split) {
+    ExtendedReceivePacketParser extended_parser;
+    ExtendedReceivePacket extended{};
+    unsigned decoded = 0;
+    for (std::size_t i = 0; i < split; ++i) {
+      decoded += extended_parser.push(extended_frame[i], extended);
+    }
+    assert(decoded == 0);
+    for (std::size_t i = split; i < extended_frame.size(); ++i) {
+      decoded += extended_parser.push(extended_frame[i], extended);
+    }
+    assert(decoded == 1);
+    assert(extended.sequence == 0x1234 && extended.yaw_rate == 123);
+    assert(extended.pitch_rate == -45 && extended.roll_rate == 7);
+    assert(extended.mcu_time_ms == 0x12345678);
+  }
+  auto corrupt_extended = extended_frame;
+  corrupt_extended.back() ^= 1;
+  ExtendedReceivePacketParser extended_parser;
+  ExtendedReceivePacket extended{};
+  for (auto byte : corrupt_extended) extended_parser.push(byte, extended);
+  assert(extended_parser.crc_errors() == 1);
+  for (auto byte : extended_frame) extended_parser.push(byte, extended);
+  assert(extended_parser.frames() == 1 && extended.yaw_rate == 123);
 
   SendPacket target{};
   target.tracking = true; target.id = 4; target.armors_num = 4; target.reserved = 1;

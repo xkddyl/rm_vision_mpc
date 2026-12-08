@@ -1,8 +1,8 @@
 /camera_node:
   ros__parameters:
     camera_info_url: package://rm_vision_bringup/config/camera_info.yaml
-    exposure_time: 6000
-    gain: 8.0
+    exposure_time: 10000
+    gain: 12.0
     frame_rate: 46.0
     width: 640
     height: 640
@@ -23,6 +23,7 @@
     # Upper-level MPC and A6 trajectory packet settings.
     # Use line_of_sight for non-firing tracking tests; the normal default is unchanged.
     aim.reference_mode: ballistic
+    mpc.planning_period_ms: 10.0
     mpc.horizon: 100
     mpc.dt: 0.01
     mpc.yaw_speed_limit: 5.0
@@ -34,6 +35,12 @@
     trajectory.world_pitch_min: -1.5707963267948966
     trajectory.world_pitch_max: 1.5707963267948966
     aim.target_timeout_ms: 50.0
+    aim.detection_freshness_timeout_ms: 60.0
+    aim.detection_max_image_radius_px: 240.0
+    aim.reacquire_required_frames: 3
+    aim.target_yaw_reversal_window_ms: 500.0
+    aim.target_yaw_unstable_hold_ms: 300.0
+    aim.target_yaw_max_reversals: 2
     mpc.angle_weight: 30.0
     mpc.speed_weight: 0.8
     mpc.acceleration_weight: 0.04
