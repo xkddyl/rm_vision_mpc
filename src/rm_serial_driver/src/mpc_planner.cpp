@@ -30,10 +30,12 @@ bool finite_non_negative(double value)
 }
 }  // namespace
 
-MpcPlanner::MpcPlanner(std::size_t horizon, double dt, MpcLimits limits, MpcWeights weights)
-: horizon_(horizon), dt_(dt), limits_(limits), weights_(weights)
+MpcPlanner::MpcPlanner(std::size_t horizon, double dt, MpcLimits limits, MpcWeights weights,
+  double command_hold_seconds)
+: horizon_(horizon), dt_(dt), command_hold_seconds_(command_hold_seconds), limits_(limits), weights_(weights)
 {
   if (horizon < 2 || !std::isfinite(dt) || dt <= 0.0 ||
+    !std::isfinite(command_hold_seconds) || command_hold_seconds <= 0.0 || command_hold_seconds > .05 ||
     !std::isfinite(limits.yaw_speed) || limits.yaw_speed <= 0.0 ||
     !std::isfinite(limits.pitch_speed) || limits.pitch_speed <= 0.0 ||
     !std::isfinite(limits.yaw_acc) || limits.yaw_acc <= 0.0 ||
@@ -46,23 +48,52 @@ MpcPlanner::MpcPlanner(std::size_t horizon, double dt, MpcLimits limits, MpcWeig
   }
 }
 
+MpcControlHistory MpcPlanner::control_history() const
+{
+  return {have_previous_control_, previous_yaw_acc_, previous_pitch_acc_};
+}
+
+void MpcPlanner::restore_control_history(MpcControlHistory history)
+{
+  if (!std::isfinite(history.yaw_acc) || !std::isfinite(history.pitch_acc) ||
+    std::abs(history.yaw_acc)>limits_.yaw_acc || std::abs(history.pitch_acc)>limits_.pitch_acc)
+  {throw std::invalid_argument("invalid recorded MPC control history");}
+  have_previous_control_=history.valid;
+  previous_yaw_acc_=history.yaw_acc;previous_pitch_acc_=history.pitch_acc;
+}
+
 void MpcPlanner::reset()
 {
-  // The planner currently has no warm-start state.
+  have_previous_control_ = false;
+  previous_yaw_acc_ = previous_pitch_acc_ = 0.0;
 }
 
 MpcPlanner::AxisState MpcPlanner::solve_axis(
   double angle, double speed, double speed_limit, double acceleration_limit,
   const std::vector<double> & angle_reference,
-  const std::vector<double> & speed_reference)
+  const std::vector<double> & speed_reference, std::size_t output_steps,
+  double previous_acceleration, bool periodic, double hold_seconds)
 {
   if (!std::isfinite(angle) || !std::isfinite(speed)) {
     throw std::invalid_argument("non-finite MPC state");
   }
 
+  const auto error = [periodic](double value) {return periodic ? wrap(value) : value;};
   const auto project = [&](std::vector<double> & acceleration) {
       double projected_speed = clamp(speed, -speed_limit, speed_limit);
-      for (std::size_t k = 0; k < horizon_; ++k) {
+      std::size_t first=0;
+      if (hold_seconds>0.0) {
+        const auto count=std::min(horizon_,static_cast<std::size_t>(std::ceil(hold_seconds/dt_)));
+        double value=0.0;
+        for (std::size_t k=0;k<count;++k) {value+=acceleration[k];}
+        value/=static_cast<double>(count);
+        const double interval=static_cast<double>(count)*dt_;
+        value=clamp(value,std::max(-acceleration_limit,(-speed_limit-projected_speed)/interval),
+          std::min(acceleration_limit,(speed_limit-projected_speed)/interval));
+        for (std::size_t k=0;k<count;++k) {acceleration[k]=value;}
+        projected_speed+=value*interval;first=count;
+      }
+      for (std::size_t k = first; k < horizon_; ++k) {
         const double velocity_lower = (-speed_limit - projected_speed) / dt_;
         const double velocity_upper = (speed_limit - projected_speed) / dt_;
         acceleration[k] = clamp(
@@ -87,9 +118,9 @@ MpcPlanner::AxisState MpcPlanner::solve_axis(
         predicted_v += input[k] * dt_;
         predicted_angle[k] = predicted_a;
         predicted_speed[k] = predicted_v;
-        const double angle_error = wrap(predicted_a - angle_reference[k]);
+        const double angle_error = error(predicted_a - angle_reference[k]);
         const double speed_error = predicted_v - speed_reference[k];
-        const double delta = input[k] - (k == 0 ? 0.0 : input[k - 1]);
+        const double delta = input[k] - (k == 0 ? previous_acceleration : input[k - 1]);
         cost += weights_.angle * angle_error * angle_error +
           weights_.speed * speed_error * speed_error +
           weights_.acceleration * input[k] * input[k] +
@@ -102,7 +133,7 @@ MpcPlanner::AxisState MpcPlanner::solve_axis(
       std::fill(gradient.begin(), gradient.end(), 0.0);
       for (std::size_t j = 0; j < horizon_; ++j) {
         double derivative = 2.0 * weights_.acceleration * input[j];
-        const double previous = j == 0 ? 0.0 : input[j - 1];
+        const double previous = j == 0 ? previous_acceleration : input[j - 1];
         derivative += 2.0 * weights_.acceleration_delta * (input[j] - previous);
         if (j + 1 < horizon_) {
           derivative -= 2.0 * weights_.acceleration_delta * (input[j + 1] - input[j]);
@@ -111,7 +142,7 @@ MpcPlanner::AxisState MpcPlanner::solve_axis(
           const double angle_sensitivity =
             dt_ * dt_ * (static_cast<double>(k - j) + 0.5);
           derivative += 2.0 * weights_.angle *
-            wrap(predicted_angle[k] - angle_reference[k]) * angle_sensitivity;
+            error(predicted_angle[k] - angle_reference[k]) * angle_sensitivity;
           derivative += 2.0 * weights_.speed *
             (predicted_speed[k] - speed_reference[k]) * dt_;
         }
@@ -158,7 +189,7 @@ MpcPlanner::AxisState MpcPlanner::solve_axis(
   }
 
   AxisState output{angle, clamp(speed, -speed_limit, speed_limit), 0.0};
-  const std::size_t output_steps = horizon_ / 2;
+  if (output_steps == 0) {output.acceleration = acceleration.front();}
   for (std::size_t k = 0; k < output_steps; ++k) {
     output.angle += output.speed * dt_ + 0.5 * acceleration[k] * dt_ * dt_;
     output.speed += acceleration[k] * dt_;
@@ -169,11 +200,31 @@ MpcPlanner::AxisState MpcPlanner::solve_axis(
 
 PlannedState MpcPlanner::solve(const std::vector<AimReference> & reference)
 {
+  // Compatibility path for saved schema-1 records; production uses feedback state.
+  return solve_reference(reference, nullptr);
+}
+
+PlannedState MpcPlanner::solve(
+  const std::vector<AimReference> & reference, const MpcInitialState & initial)
+{
+  if (!std::isfinite(initial.yaw) || !std::isfinite(initial.pitch) ||
+    !std::isfinite(initial.yaw_speed) || !std::isfinite(initial.pitch_speed) ||
+    std::abs(initial.yaw_speed) > limits_.yaw_speed ||
+    std::abs(initial.pitch_speed) > limits_.pitch_speed)
+  {
+    throw std::domain_error("invalid feedback MPC initial state");
+  }
+  return solve_reference(reference, &initial);
+}
+
+PlannedState MpcPlanner::solve_reference(
+  const std::vector<AimReference> & reference, const MpcInitialState * initial)
+{
   if (reference.size() < horizon_) {
     throw std::invalid_argument("short MPC reference");
   }
   std::vector<double> yaw(horizon_), pitch(horizon_), yaw_speed(horizon_), pitch_speed(horizon_);
-  double unwrapped_yaw = reference.front().yaw;
+  double unwrapped_yaw = initial ? initial->yaw : reference.front().yaw;
   for (std::size_t k = 0; k < horizon_; ++k) {
     if (!std::isfinite(reference[k].yaw) || !std::isfinite(reference[k].pitch)) {
       throw std::invalid_argument("non-finite MPC reference");
@@ -191,10 +242,14 @@ PlannedState MpcPlanner::solve(const std::vector<AimReference> & reference)
   pitch_speed.back() = pitch_speed[horizon_ - 2];
 
   const auto planned_yaw = solve_axis(
-    yaw.front(), yaw_speed.front(), limits_.yaw_speed, limits_.yaw_acc, yaw, yaw_speed);
+    initial ? initial->yaw : yaw.front(), initial ? initial->yaw_speed : yaw_speed.front(),
+    limits_.yaw_speed, limits_.yaw_acc, yaw, yaw_speed,
+    initial ? 0 : horizon_ / 2, initial && have_previous_control_ ? previous_yaw_acc_ : 0.0, true, initial ? command_hold_seconds_ : 0.0);
   const auto planned_pitch = solve_axis(
-    pitch.front(), pitch_speed.front(), limits_.pitch_speed, limits_.pitch_acc,
-    pitch, pitch_speed);
+    initial ? initial->pitch : pitch.front(), initial ? initial->pitch_speed : pitch_speed.front(),
+    limits_.pitch_speed, limits_.pitch_acc, pitch, pitch_speed,
+    initial ? 0 : horizon_ / 2, initial && have_previous_control_ ? previous_pitch_acc_ : 0.0,
+    initial == nullptr, initial ? command_hold_seconds_ : 0.0);
   PlannedState output;
   output.yaw = wrap(planned_yaw.angle);
   output.yaw_speed = planned_yaw.speed;
@@ -202,6 +257,11 @@ PlannedState MpcPlanner::solve(const std::vector<AimReference> & reference)
   output.pitch = planned_pitch.angle;
   output.pitch_speed = planned_pitch.speed;
   output.pitch_acc = planned_pitch.acceleration;
+  if (initial) {
+    previous_yaw_acc_ = output.yaw_acc;
+    previous_pitch_acc_ = output.pitch_acc;
+    have_previous_control_ = true;
+  }
   return output;
 }
 }  // namespace rm_serial_driver

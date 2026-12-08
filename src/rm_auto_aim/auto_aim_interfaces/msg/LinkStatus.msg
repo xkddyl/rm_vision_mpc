@@ -1,0 +1,41 @@
+std_msgs/Header header
+
+bool target_tracking
+bool command_valid
+uint32 command_sequence
+string planner_status
+
+float64 latency_ms
+float64 target_age_ms
+
+float64 target_x
+float64 target_y
+float64 target_z
+float64 target_vx
+float64 target_vy
+float64 target_vz
+float64 target_aim_yaw
+float64 target_aim_pitch
+
+float64 command_yaw
+float64 command_pitch
+float64 command_yaw_speed
+float64 command_pitch_speed
+float64 command_yaw_acc
+float64 command_pitch_acc
+float64 command_pitch_wire
+float64 command_pitch_speed_wire
+float64 command_pitch_acc_wire
+int32 pitch_sign
+
+float64 gimbal_roll
+float64 gimbal_pitch
+float64 gimbal_yaw
+float64 command_feedback_yaw_error
+float64 command_feedback_pitch_error
+
+float64 target_hz
+float64 a6_hz
+float64 tf_hz
+float64 serial_read_bps
+float64 serial_write_bps

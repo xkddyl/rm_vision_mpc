@@ -51,6 +51,10 @@ if(BUILD_TESTING)
 
   ament_add_gtest(test_confidence_ekf test/test_confidence_ekf.cpp)
   target_link_libraries(test_confidence_ekf ${PROJECT_NAME})
+
+  ament_add_gtest(test_tracker_initialization test/test_tracker_initialization.cpp)
+  ament_target_dependencies(test_tracker_initialization auto_aim_interfaces)
+  target_link_libraries(test_tracker_initialization ${PROJECT_NAME})
 endif()
 
 #############

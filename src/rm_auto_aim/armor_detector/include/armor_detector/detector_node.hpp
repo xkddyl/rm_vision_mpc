@@ -36,6 +36,7 @@ public:
 
 private:
   void imageCallback(const sensor_msgs::msg::Image::ConstSharedPtr img_msg);
+  void processImage(const sensor_msgs::msg::Image::ConstSharedPtr & img_msg);
 
   std::unique_ptr<Detector> initDetector();
   std::unique_ptr<YoloDetector> initYoloDetector();
@@ -45,8 +46,7 @@ private:
   void destroyDebugPublishers();
 
   void publishMarkers();
-  void publishYoloBoxes(
-    const std::vector<Armor> & armors, const std_msgs::msg::Header & header);
+  void publishYoloBoxes(const std::vector<Armor> & armors, const std_msgs::msg::Header & header);
 
   // Armor Detector
   bool use_yolo_ = false;

@@ -15,10 +15,10 @@
 #ifndef MSG_CONVERTERS__EXAMPLE_INTERFACES_HPP_
 #define MSG_CONVERTERS__EXAMPLE_INTERFACES_HPP_
 
-#include <example_interfaces/msg/u_int8_multi_array.hpp>
-
 #include <algorithm>
 #include <vector>
+
+#include <example_interfaces/msg/u_int8_multi_array.hpp>
 
 #include "io_context/common.hpp"
 
@@ -31,12 +31,12 @@ namespace common
 
 inline void from_msg(const UInt8MultiArray & in, std::vector<uint8_t> & out)
 {
-  std::copy(in.data.begin(), in.data.end(), out.begin());
+  out.assign(in.data.begin(), in.data.end());
 }
 
 inline void to_msg(const std::vector<uint8_t> & in, UInt8MultiArray & out)
 {
-  std::copy(in.begin(), in.end(), out.data.begin());
+  out.data.assign(in.begin(), in.end());
 }
 
 }  // namespace common

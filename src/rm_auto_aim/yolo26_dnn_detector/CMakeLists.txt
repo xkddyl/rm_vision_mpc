@@ -79,6 +79,9 @@ if(BUILD_TESTING)
   ament_add_gtest(test_dnn_preprocess test/test_dnn_preprocess.cpp src/dnn_preprocess.cpp)
   target_include_directories(test_dnn_preprocess PRIVATE include)
   target_link_libraries(test_dnn_preprocess ${OpenCV_LIBS})
+
+  ament_add_gtest(test_image_validation test/test_image_validation.cpp)
+  ament_target_dependencies(test_image_validation auto_aim_interfaces)
 endif()
 
 ament_auto_package()

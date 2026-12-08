@@ -28,10 +28,8 @@ class Tracker
 {
 public:
   Tracker(
-    double max_match_distance, double max_match_yaw_diff,
-    double confidence_reference = 0.7,
-    double confidence_min_scale = 0.25,
-    double confidence_max_scale = 4.0);
+    double max_match_distance, double max_match_yaw_diff, double confidence_reference = 0.7,
+    double confidence_min_scale = 0.25, double confidence_max_scale = 4.0);
 
   using Armors = auto_aim_interfaces::msg::Armors;
   using Armor = auto_aim_interfaces::msg::Armor;
@@ -45,7 +43,8 @@ public:
   int tracking_thres;
   int lost_thres;
 
-  enum State {
+  enum State
+  {
     LOST,
     DETECTING,
     TRACKING,
@@ -83,8 +82,8 @@ private:
   double confidence_min_scale_;
   double confidence_max_scale_;
 
-  int detect_count_;
-  int lost_count_;
+  int detect_count_ = 0;
+  int lost_count_ = 0;
 
   double last_yaw_;
 };

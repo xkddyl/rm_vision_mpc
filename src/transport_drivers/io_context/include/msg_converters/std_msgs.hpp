@@ -20,6 +20,8 @@
 /*
  * std_msgs::msg::Int variant
  */
+#include <vector>
+
 #include <std_msgs/msg/int8.hpp>
 #include <std_msgs/msg/int16.hpp>
 #include <std_msgs/msg/int32.hpp>
@@ -38,8 +40,6 @@
  */
 #include <std_msgs/msg/float32.hpp>
 #include <std_msgs/msg/float64.hpp>
-
-#include <vector>
 
 #include "io_context/common.hpp"
 

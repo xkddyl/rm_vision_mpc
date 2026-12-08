@@ -1,6 +1,10 @@
 # 队员协作
 
-主仓库：[xkddyl/rm_vision_mpc](https://github.com/xkddyl/rm_vision_mpc)。上游开源保留为参考，不直接向上游提交本队改动。
+> 内部资料，仅限战队成员和授权维护人员使用。
+
+主仓库为战队私有仓库 `xkddyl/rm_vision_mpc`。上游开源项目只作技术参考，不向上游提交本队改动，也不得把包含内部模型、标定参数和海康 SDK 的源码或发布包公开。
+
+当前文档版本：`v2026.11.30-internal.1`。版本规则和发布范围见 [VERSION.md](VERSION.md)。
 
 ```bash
 git clone https://github.com/xkddyl/rm_vision_mpc.git
@@ -18,6 +22,8 @@ git commit -m "说明改动的具体行为"
 git push -u origin HEAD
 ```
 
-有本仓库写权限的队员推送自己的分支，再用Pull Request汇总；没有写权限的队员可从本仓库fork后提交PR。发给队友时优先发送本仓库的分支或提交链接，便于确认版本。
+有私有仓库写权限的队员推送自己的分支，再用 Pull Request 汇总。发给队友时优先发送分支、提交或不可变标签链接，不使用未记录版本号的 ZIP。
 
-当前代码包含世界Pitch修复及PC验证；Ubuntu完整构建、安装外参、Yaw原点及新自动分支的实车运动尚未验收。不要把“main能下载”当作这些验收项已经完成。
+发布前更新 `CHANGELOG.md`，确认 `VERSION.md`、README、标签、发布包和 `SHA256SUMS` 一致。内部发布流程见 [docs/internal-release.md](docs/internal-release.md)。
+
+当前版本包含世界 Pitch 修复、安全边界加固和 PC 回归；Ubuntu 部署、安装外参、Yaw 原点及实车闭环仍需分别验收。不要把“main 能下载”或“主机测试通过”当作实车验收完成。

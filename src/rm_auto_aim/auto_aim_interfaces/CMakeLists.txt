@@ -9,6 +9,7 @@ endif()
 find_package(ament_cmake REQUIRED)
 find_package(rosidl_default_generators REQUIRED)
 find_package(geometry_msgs REQUIRED)
+find_package(std_msgs REQUIRED)
 
 rosidl_generate_interfaces(${PROJECT_NAME}
   "msg/Armor.msg"
@@ -22,11 +23,15 @@ rosidl_generate_interfaces(${PROJECT_NAME}
   "msg/TrackerInfo.msg"
   "msg/YoloBox.msg"
   "msg/YoloBoxes.msg"
+  "msg/LinkStatus.msg"
 
   DEPENDENCIES
     std_msgs
     geometry_msgs
 )
 
+include_directories(include)
+install(DIRECTORY include/auto_aim_interfaces DESTINATION include)
+ament_export_include_directories(include)
 
 ament_package()

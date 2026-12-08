@@ -16,11 +16,12 @@
 
 #include "udp_driver/udp_socket.hpp"
 
-#include <iostream>
 #include <functional>
-#include <utility>
+#include <iostream>
+#include <memory>
 #include <string>
 #include <system_error>
+#include <utility>
 #include <vector>
 
 #include "asio.hpp"
@@ -31,21 +32,14 @@ namespace drivers
 namespace udp_driver
 {
 
-UdpSocket::UdpSocket(
-  const IoContext & ctx,
-  const std::string & ip,
-  uint16_t port)
-: m_ctx(ctx),
-  m_udp_socket(ctx.ios()),
+UdpSocket::UdpSocket(const IoContext & ctx, const std::string & ip, uint16_t port)
+: m_ctx(ctx), m_udp_socket(ctx.ios()),
   m_endpoint(address::from_string(ip), port)
 {
   m_recv_buffer.resize(m_recv_buffer_size);
 }
 
-UdpSocket::~UdpSocket()
-{
-  close();
-}
+UdpSocket::~UdpSocket() {close();}
 
 std::size_t UdpSocket::send(std::vector<uint8_t> & buff)
 {
@@ -62,25 +56,24 @@ size_t UdpSocket::receive(std::vector<uint8_t> & buff)
   asio::error_code error;
   asio::ip::udp::endpoint sender_endpoint;
 
-  std::size_t len = m_udp_socket.receive_from(
-    asio::buffer(buff),
-    m_endpoint,
-    0,
-    error);
+  std::size_t len =
+    m_udp_socket.receive_from(asio::buffer(buff), m_endpoint, 0, error);
 
   if (error && error != asio::error::message_size) {
-    RCLCPP_ERROR_STREAM(rclcpp::get_logger("UdpSocket::receive"), error.message());
+    RCLCPP_ERROR_STREAM(
+      rclcpp::get_logger("UdpSocket::receive"),
+      error.message());
     return -1;
   }
   return len;
 }
 
-void UdpSocket::asyncSend(std::vector<uint8_t> & buff)
+void UdpSocket::asyncSend(const std::vector<uint8_t> & buff)
 {
+  auto buffer = std::make_shared<std::vector<uint8_t>>(buff);
   m_udp_socket.async_send_to(
-    asio::buffer(buff), m_endpoint,
-    [this](std::error_code error, std::size_t bytes_transferred)
-    {
+    asio::buffer(*buffer), m_endpoint,
+    [this, buffer](std::error_code error, std::size_t bytes_transferred) {
       asyncSendHandler(error, bytes_transferred);
     });
 }
@@ -89,10 +82,8 @@ void UdpSocket::asyncReceive(Functor func)
 {
   m_func = std::move(func);
   m_udp_socket.async_receive_from(
-    asio::buffer(m_recv_buffer),
-    m_endpoint,
-    [this](std::error_code error, std::size_t bytes_transferred)
-    {
+    asio::buffer(m_recv_buffer), m_endpoint,
+    [this](std::error_code error, std::size_t bytes_transferred) {
       asyncReceiveHandler(error, bytes_transferred);
     });
 }
@@ -103,7 +94,9 @@ void UdpSocket::asyncSendHandler(
 {
   (void)bytes_transferred;
   if (error) {
-    RCLCPP_ERROR_STREAM(rclcpp::get_logger("UdpSocket::asyncSendHandler"), error.message());
+    RCLCPP_ERROR_STREAM(
+      rclcpp::get_logger("UdpSocket::asyncSendHandler"),
+      error.message());
   }
 }
 
@@ -111,9 +104,10 @@ void UdpSocket::asyncReceiveHandler(
   const asio::error_code & error,
   std::size_t bytes_transferred)
 {
-  (void)bytes_transferred;
   if (error) {
-    RCLCPP_ERROR_STREAM(rclcpp::get_logger("UdpSocket::asyncReceiveHandler"), error.message());
+    RCLCPP_ERROR_STREAM(
+      rclcpp::get_logger("UdpSocket::asyncReceiveHandler"),
+      error.message());
     return;
   }
 
@@ -122,49 +116,34 @@ void UdpSocket::asyncReceiveHandler(
     m_func(m_recv_buffer);
     m_recv_buffer.resize(m_recv_buffer_size);
     m_udp_socket.async_receive_from(
-      asio::buffer(m_recv_buffer),
-      m_endpoint,
-      [this](std::error_code error, std::size_t bytes_tf)
-      {
+      asio::buffer(m_recv_buffer), m_endpoint,
+      [this](std::error_code error, std::size_t bytes_tf) {
         m_recv_buffer.resize(bytes_tf);
         asyncReceiveHandler(error, bytes_tf);
       });
   }
 }
 
-std::string UdpSocket::ip() const
-{
-  return m_endpoint.address().to_string();
-}
+std::string UdpSocket::ip() const {return m_endpoint.address().to_string();}
 
-uint16_t UdpSocket::port() const
-{
-  return m_endpoint.port();
-}
+uint16_t UdpSocket::port() const {return m_endpoint.port();}
 
-void UdpSocket::open()
-{
-  m_udp_socket.open(udp::v4());
-}
+void UdpSocket::open() {m_udp_socket.open(udp::v4());}
 
 void UdpSocket::close()
 {
   asio::error_code error;
   m_udp_socket.close(error);
   if (error) {
-    RCLCPP_ERROR_STREAM(rclcpp::get_logger("UdpSocket::close"), error.message());
+    RCLCPP_ERROR_STREAM(
+      rclcpp::get_logger("UdpSocket::close"),
+      error.message());
   }
 }
 
-bool UdpSocket::isOpen() const
-{
-  return m_udp_socket.is_open();
-}
+bool UdpSocket::isOpen() const {return m_udp_socket.is_open();}
 
-void UdpSocket::bind()
-{
-  m_udp_socket.bind(m_endpoint);
-}
+void UdpSocket::bind() {m_udp_socket.bind(m_endpoint);}
 
-}  // namespace udp_driver
-}  // namespace drivers
+} // namespace udp_driver
+} // namespace drivers

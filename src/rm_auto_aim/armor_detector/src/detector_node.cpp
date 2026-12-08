@@ -16,6 +16,7 @@
 
 // STD
 #include <algorithm>
+#include <cmath>
 #include <map>
 #include <memory>
 #include <string>
@@ -23,6 +24,7 @@
 
 #include "armor_detector/armor.hpp"
 #include "armor_detector/detector_node.hpp"
+#include "auto_aim_interfaces/image_validation.hpp"
 
 namespace rm_auto_aim
 {
@@ -66,8 +68,8 @@ ArmorDetectorNode::ArmorDetectorNode(const rclcpp::NodeOptions & options)
     "/detector/armors", rclcpp::SensorDataQoS());
 
   // YOLO 检测框可视化 publisher（供 armor_visualizer 画框 + 颜色标注）
-  yolo_boxes_pub_ = this->create_publisher<auto_aim_interfaces::msg::YoloBoxes>(
-    "/detector/yolo_boxes", 10);
+  yolo_boxes_pub_ =
+    this->create_publisher<auto_aim_interfaces::msg::YoloBoxes>("/detector/yolo_boxes", 10);
 
   // Visualization Marker Publisher
   // See http://wiki.ros.org/rviz/DisplayTypes/Marker
@@ -101,7 +103,8 @@ ArmorDetectorNode::ArmorDetectorNode(const rclcpp::NodeOptions & options)
   }
 
   // Debug param change monitor (Foxy-compatible)
-  debug_cb_handle_ = this->add_on_set_parameters_callback(
+  debug_cb_handle_ =
+    this->add_on_set_parameters_callback(
     [this](const std::vector<rclcpp::Parameter> & params) {
       for (const auto & p : params) {
         if (p.get_name() == "debug") {
@@ -117,6 +120,18 @@ ArmorDetectorNode::ArmorDetectorNode(const rclcpp::NodeOptions & options)
   cam_info_sub_ = this->create_subscription<sensor_msgs::msg::CameraInfo>(
     "/camera_info", rclcpp::SensorDataQoS(),
     [this](sensor_msgs::msg::CameraInfo::ConstSharedPtr camera_info) {
+      const bool valid_camera_matrix = std::all_of(
+        camera_info->k.begin(), camera_info->k.end(),
+        [](double value) {return std::isfinite(value);});
+      const bool valid_distortion =
+        camera_info->d.size() >= 5 && camera_info->d.size() <= 14 && std::all_of(
+        camera_info->d.begin(), camera_info->d.end(),
+        [](double value) {return std::isfinite(value);});
+      if (!valid_camera_matrix || !valid_distortion) {
+        RCLCPP_WARN_THROTTLE(
+          this->get_logger(), *this->get_clock(), 1000, "Rejected invalid camera calibration");
+        return;
+      }
       cam_center_ = cv::Point2f(camera_info->k[2], camera_info->k[5]);
       cam_info_ = std::make_shared<sensor_msgs::msg::CameraInfo>(*camera_info);
       pnp_solver_ = std::make_unique<PnPSolver>(camera_info->k, camera_info->d);
@@ -134,6 +149,26 @@ ArmorDetectorNode::ArmorDetectorNode(const rclcpp::NodeOptions & options)
 
 void ArmorDetectorNode::imageCallback(const sensor_msgs::msg::Image::ConstSharedPtr img_msg)
 {
+  try {
+    processImage(img_msg);
+  } catch (const std::exception & ex) {
+    RCLCPP_ERROR_THROTTLE(
+      this->get_logger(), *this->get_clock(), 1000, "Image processing failed: %s", ex.what());
+  }
+}
+
+void ArmorDetectorNode::processImage(const sensor_msgs::msg::Image::ConstSharedPtr & img_msg)
+{
+  if (!rm_auto_aim::validRgb8ImageLayout(
+      img_msg->encoding, img_msg->width, img_msg->height, img_msg->step, img_msg->data.size()))
+  {
+    RCLCPP_WARN_THROTTLE(
+      this->get_logger(), *this->get_clock(), 1000,
+      "Rejected invalid RGB8 image layout: %ux%u step=%u bytes=%zu", img_msg->width,
+      img_msg->height, img_msg->step, img_msg->data.size());
+    return;
+  }
+
   auto armors = detectArmors(img_msg);
 
   // YOLO 模式：发布原始检测框（角点 + 颜色 + 置信度）供实时可视化
@@ -286,10 +321,10 @@ std::vector<Armor> ArmorDetectorNode::detectArmors(
     // Sort lights and armors data by x coordinate
     std::sort(
       detector_->debug_lights.data.begin(), detector_->debug_lights.data.end(),
-      [](const auto & l1, const auto & l2) { return l1.center_x < l2.center_x; });
+      [](const auto & l1, const auto & l2) {return l1.center_x < l2.center_x;});
     std::sort(
       detector_->debug_armors.data.begin(), detector_->debug_armors.data.end(),
-      [](const auto & a1, const auto & a2) { return a1.center_x < a2.center_x; });
+      [](const auto & a1, const auto & a2) {return a1.center_x < a2.center_x;});
 
     lights_data_pub_->publish(detector_->debug_lights);
     armors_data_pub_->publish(detector_->debug_armors);

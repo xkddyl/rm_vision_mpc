@@ -1,23 +1,24 @@
 # A6 MPC 轨迹接入
 
+> 流通范围：战队内部。适用版本：`v2026.11.30-internal.1`。本文是接口和联调说明，不构成实车验收记录。
+
 本版世界Pitch输入、参数迁移、撤销及发送耗时规则以 [2026-11-27契约](world_pitch_contract_20261127.md) 为准；下位机的机械区间不等于上位机的世界角区间。
 
 ## 工作区与构建
 
-标准工作区：
+先在当前终端设置仓库根目录：
 
-```text
-/home/rm/rm_vision_mpc/rm_vision
+```bash
+export RM_VISION_WS=/path/to/rm_vision_mpc/rm_vision
 ```
 
 ```bash
-cd /home/rm/rm_vision_mpc/rm_vision
+cd "$RM_VISION_WS"
 source tools/setup_local.sh
 colcon build --symlink-install --cmake-args -DBUILD_TESTING=OFF
 ```
 
-`/home/rm/rm_vision/rm_vision` 是兼容符号链接。不要从
-`rm_vision.legacy-20261124` 或历史 `rm_vision(2)` 目录启动。
+不要从 `rm_vision.legacy-*`、临时解压副本或旧 `install/` 目录启动。版本交接以 Git 标签和 [VERSION.md](../VERSION.md) 为准。
 
 ## 职责划分
 

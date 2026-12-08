@@ -1,8 +1,8 @@
 # 世界Pitch对接与迁移（2026-11-27）
 
-本地完整源码位于Windows `E:\RoboMaster\rm_vision_mpc`。此前从GitHub `subia-su/rm_vision_mpc` 提交 `35ca5d59cef9c6986cf994f0183be79b6c16b6e5` 下载完整归档，286个源文件逐个验证Git blob SHA；本地导入基线5eab0ce只用于最初的补丁审计。
+> 流通范围：战队内部。适用版本：`v2026.11.30-internal.1`。文档日期保留为 2026-11-27。
 
-现已将修复迁移到真实上游35ca5d5历史，并发布到本队主仓库 [xkddyl/rm_vision_mpc](https://github.com/xkddyl/rm_vision_mpc)。`origin`指向本队仓库，后续优先通过GitHub分支/提交链接协作；旧的本地导入历史没有推送。本文后面的补丁流程只用于核对现场旧版本，不替代当前GitHub主仓库。
+内部迁移基线参考提交为 `35ca5d59cef9c6986cf994f0183be79b6c16b6e5`，286 个源文件逐个验证 Git blob SHA。上游提交只用于可追溯性，不作为交付远端；源码交接以战队私有仓库中的发布标签为准。本文后面的补丁流程只用于核对现场旧版本，不替代当前发布流程。
 
 ## 改动
 
@@ -10,7 +10,7 @@
 - 新 `world_trajectory_contract.hpp` 检查坐标域、有限值、原速度/加速度上限及固定40ms时效。世界Pitch数学域是±π/2；这没有放宽DM机械限位。
 - 规划异常、目标超时/丢失及契约不满足时发送更新序号的valid=0，清除无用浮点值；保留序号、host_ms、TTL和原38字节A6格式/CRC。不再只等下位机旧轨迹自然到期。
 - A6年龄包含本次规划到发送前的steady-clock耗时（向上取整）和配置传输预算；它不重复加目标年龄。目标年龄已经用于预测，并另外受50ms数据源超时约束。host_ms仍不被当作MCU本地时钟。
-- 单帧总年龄还预留MCU3ms CAN预算。它是接口预算，不代表已测得真实总线/USB延迟上界；实际延迟超过预算时会由MCU继续拒绝。
+- 单帧总年龄还预留MCU3ms CAN预算。它是接口预算，不代表已测得真实总线/USB延迟上界。MCU能识别其本地计时范围内的过期，但不能仅凭当前字段识别未计入的USB排队/运输延迟；该预算仍需实测验收。
 - 新 `/serial_driver/planner_status`（std_msgs/String）报告最近发送帧的规划结果；`/serial_driver/trajectory`原11列不变。只读link_monitor追加最近序号、A6年龄、原因和原因接收年龄。原因与数组是两个ROS话题，不构成同步ACK；也不代表MCU已接纳。
 - 优化器权重、弹道重力/弹速配置、符号、Yaw映射、USB/CAN布局、下位机PID与发射逻辑均未修改。本仓库实际调用自带MpcPlanner（投影梯度实现），本轮没有换用TinyMPC库；后续更换求解器仍可复用PlannedState和本契约。
 
@@ -58,9 +58,13 @@ GCC13.2/C++14：原串口/MPC回归通过，世界契约76条检查通过；上�
 在**明确选定的源码副本**通过补丁检查后，再应用及编译：
 
 ```bash
-python3 apply_patch.py --workspace /home/rm/rm_vision_mpc/rm_vision
-python3 apply_patch.py --workspace /home/rm/rm_vision_mpc/rm_vision --apply
-cd /home/rm/rm_vision_mpc/rm_vision
+export RM_VISION_WS=/path/to/rm_vision_mpc/rm_vision
+export PATCH_BUNDLE=/path/to/reviewed-world-patch-bundle
+python3 "$RM_VISION_WS/tools/apply_world_patch.py" \
+  --workspace "$RM_VISION_WS" --bundle "$PATCH_BUNDLE"
+python3 "$RM_VISION_WS/tools/apply_world_patch.py" \
+  --workspace "$RM_VISION_WS" --bundle "$PATCH_BUNDLE" --apply
+cd "$RM_VISION_WS"
 source tools/setup_local.sh
 colcon build --packages-select rm_serial_driver rm_vision_bringup --symlink-install --cmake-args -DBUILD_TESTING=ON
 colcon test --packages-select rm_serial_driver --event-handlers console_direct+

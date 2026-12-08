@@ -25,8 +25,8 @@
 #include "io_context/io_context.hpp"
 #include "msg_converters/converters.hpp"
 
-using asio::ip::udp;
 using asio::ip::address;
+using asio::ip::udp;
 using drivers::common::IoContext;
 
 namespace drivers
@@ -66,7 +66,7 @@ public:
   /*
    * NonBlocking Send Operation
    */
-  void asyncSend(std::vector<uint8_t> & buff);
+  void asyncSend(const std::vector<uint8_t> & buff);
 
   /*
    * NonBlocking Receive Operation
@@ -91,7 +91,7 @@ private:
   std::vector<uint8_t> m_recv_buffer;
 };
 
-}  // namespace udp_driver
-}  // namespace drivers
+} // namespace udp_driver
+} // namespace drivers
 
-#endif  // UDP_DRIVER__UDP_SOCKET_HPP_
+#endif // UDP_DRIVER__UDP_SOCKET_HPP_

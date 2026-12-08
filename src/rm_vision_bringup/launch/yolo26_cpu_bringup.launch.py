@@ -12,7 +12,9 @@ sys.path.append(
 def generate_launch_description():
     from common import launch_params, node_params, robot_state_publisher, tracker_node
     from launch import LaunchDescription
-    from launch.actions import Shutdown, TimerAction
+    from launch.actions import DeclareLaunchArgument, Shutdown, TimerAction
+    from launch.substitutions import LaunchConfiguration
+    from launch_ros.parameter_descriptions import ParameterValue
     from launch_ros.descriptions import ComposableNode
     from launch_ros.actions import ComposableNodeContainer, Node
 
@@ -49,11 +51,32 @@ def generate_launch_description():
         emulate_tty=True,
         on_exit=Shutdown(),
     )
+    serial_config = parameters["/serial_driver"]["ros__parameters"]
+    tuning_arguments = [
+        ("mpc_frame_diagnostics", "diagnostics.mpc_frame", False, bool),
+        ("mpc_planning_period_ms", "mpc.planning_period_ms", 10.0, float),
+        ("aim_reference_mode", "aim.reference_mode", "ballistic", str),
+        ("los_hold_tracked_armor", "aim.los_hold_tracked_armor", False, bool),
+        ("detection_freshness_timeout_ms", "aim.detection_freshness_timeout_ms", 60.0, float),
+        ("detection_max_image_radius_px", "aim.detection_max_image_radius_px", 240.0, float),
+        ("reacquire_required_frames", "aim.reacquire_required_frames", 3, int),
+        ("target_yaw_reversal_window_ms", "aim.target_yaw_reversal_window_ms", 500.0, float),
+        ("target_yaw_unstable_hold_ms", "aim.target_yaw_unstable_hold_ms", 300.0, float),
+        ("target_yaw_max_reversals", "aim.target_yaw_max_reversals", 2, int),
+        ("mpc_angle_weight", "mpc.angle_weight", 30.0, float),
+        ("mpc_speed_weight", "mpc.speed_weight", 0.8, float),
+        ("mpc_acceleration_weight", "mpc.acceleration_weight", 0.04, float),
+        ("mpc_jerk_weight", "mpc.jerk_weight", 0.2, float),
+    ]
+    launch_arguments = [DeclareLaunchArgument(name, default_value=str(serial_config.get(key, default)))
+                        for name, key, default, _ in tuning_arguments]
+    serial_overrides = {key: ParameterValue(LaunchConfiguration(name), value_type=kind)
+                        for name, key, _, kind in tuning_arguments}
     serial_driver_node = Node(
         package="rm_serial_driver",
         executable="rm_serial_driver_node",
         name="serial_driver",
-        parameters=[node_params],
+        parameters=[node_params, serial_overrides],
         output="both",
         emulate_tty=True,
         on_exit=Shutdown(),
@@ -62,4 +85,5 @@ def generate_launch_description():
     delay_serial = TimerAction(period=1.5, actions=[serial_driver_node])
     delay_tracker = TimerAction(period=2.0, actions=[tracker_node])
     return LaunchDescription(
+        launch_arguments +
         [robot_state_publisher, camera_detector_container, delay_serial, delay_tracker])

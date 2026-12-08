@@ -17,6 +17,8 @@
 #include "msg_converters/std_msgs.hpp"
 
 #include <cmath>
+#include <cstring>
+#include <stdexcept>
 
 #include "asio.hpp"
 
@@ -29,25 +31,33 @@ namespace common
  * ROS2 Message to Raw Buffer Converters
  * std_msgs::msg::Int variant
  */
-void from_msg(const std_msgs::msg::Int8::SharedPtr & in, std::vector<uint8_t> & out)
+void from_msg(
+  const std_msgs::msg::Int8::SharedPtr & in,
+  std::vector<uint8_t> & out)
 {
   out.resize(sizeof(in->data));
   std::memcpy(&out[0], &in->data, sizeof(in->data));
 }
 
-void from_msg(const std_msgs::msg::Int16::SharedPtr & in, std::vector<uint8_t> & out)
+void from_msg(
+  const std_msgs::msg::Int16::SharedPtr & in,
+  std::vector<uint8_t> & out)
 {
   out.resize(sizeof(in->data));
   std::memcpy(&out[0], &in->data, sizeof(in->data));
 }
 
-void from_msg(const std_msgs::msg::Int32::SharedPtr & in, std::vector<uint8_t> & out)
+void from_msg(
+  const std_msgs::msg::Int32::SharedPtr & in,
+  std::vector<uint8_t> & out)
 {
   out.resize(sizeof(in->data));
   std::memcpy(&out[0], &in->data, sizeof(in->data));
 }
 
-void from_msg(const std_msgs::msg::Int64::SharedPtr & in, std::vector<uint8_t> & out)
+void from_msg(
+  const std_msgs::msg::Int64::SharedPtr & in,
+  std::vector<uint8_t> & out)
 {
   out.resize(sizeof(in->data));
   std::memcpy(&out[0], &in->data, sizeof(in->data));
@@ -57,25 +67,33 @@ void from_msg(const std_msgs::msg::Int64::SharedPtr & in, std::vector<uint8_t> &
  * ROS2 Message to Raw Buffer Converters
  * std_msgs::msg::UInt variant
  */
-void from_msg(const std_msgs::msg::UInt8::SharedPtr & in, std::vector<uint8_t> & out)
+void from_msg(
+  const std_msgs::msg::UInt8::SharedPtr & in,
+  std::vector<uint8_t> & out)
 {
   out.resize(sizeof(in->data));
   std::memcpy(&out[0], &in->data, sizeof(in->data));
 }
 
-void from_msg(const std_msgs::msg::UInt16::SharedPtr & in, std::vector<uint8_t> & out)
+void from_msg(
+  const std_msgs::msg::UInt16::SharedPtr & in,
+  std::vector<uint8_t> & out)
 {
   out.resize(sizeof(in->data));
   std::memcpy(&out[0], &in->data, sizeof(in->data));
 }
 
-void from_msg(const std_msgs::msg::UInt32::SharedPtr & in, std::vector<uint8_t> & out)
+void from_msg(
+  const std_msgs::msg::UInt32::SharedPtr & in,
+  std::vector<uint8_t> & out)
 {
   out.resize(sizeof(in->data));
   std::memcpy(&out[0], &in->data, sizeof(in->data));
 }
 
-void from_msg(const std_msgs::msg::UInt64::SharedPtr & in, std::vector<uint8_t> & out)
+void from_msg(
+  const std_msgs::msg::UInt64::SharedPtr & in,
+  std::vector<uint8_t> & out)
 {
   out.resize(sizeof(in->data));
   std::memcpy(&out[0], &in->data, sizeof(in->data));
@@ -85,13 +103,17 @@ void from_msg(const std_msgs::msg::UInt64::SharedPtr & in, std::vector<uint8_t> 
  * ROS2 Message to Raw Buffer Converters
  * std_msgs::msg::Float variant
  */
-void from_msg(const std_msgs::msg::Float32::SharedPtr & in, std::vector<uint8_t> & out)
+void from_msg(
+  const std_msgs::msg::Float32::SharedPtr & in,
+  std::vector<uint8_t> & out)
 {
   out.resize(sizeof(in->data));
   std::memcpy(&out[0], &in->data, sizeof(in->data));
 }
 
-void from_msg(const std_msgs::msg::Float64::SharedPtr & in, std::vector<uint8_t> & out)
+void from_msg(
+  const std_msgs::msg::Float64::SharedPtr & in,
+  std::vector<uint8_t> & out)
 {
   out.resize(sizeof(in->data));
   std::memcpy(&out[0], &in->data, sizeof(in->data));
@@ -103,22 +125,34 @@ void from_msg(const std_msgs::msg::Float64::SharedPtr & in, std::vector<uint8_t>
  */
 void to_msg(const std::vector<uint8_t> & in, std_msgs::msg::Int8 & out)
 {
-  out.data = *reinterpret_cast<int8_t *>(in[0]);
+  if (in.size() < sizeof(out.data)) {
+    throw std::invalid_argument("Input buffer is too small for Int8");
+  }
+  std::memcpy(&out.data, in.data(), sizeof(out.data));
 }
 
-void to_msg(const std::vector<int16_t> & in, std_msgs::msg::Int16 & out)
+void to_msg(const std::vector<uint8_t> & in, std_msgs::msg::Int16 & out)
 {
-  out.data = *reinterpret_cast<int16_t *>(in[0]);
+  if (in.size() < sizeof(out.data)) {
+    throw std::invalid_argument("Input buffer is too small for Int16");
+  }
+  std::memcpy(&out.data, in.data(), sizeof(out.data));
 }
 
 void to_msg(const std::vector<uint8_t> & in, std_msgs::msg::Int32 & out)
 {
-  out.data = *reinterpret_cast<int32_t *>(in[0]);
+  if (in.size() < sizeof(out.data)) {
+    throw std::invalid_argument("Input buffer is too small for Int32");
+  }
+  std::memcpy(&out.data, in.data(), sizeof(out.data));
 }
 
 void to_msg(const std::vector<uint8_t> & in, std_msgs::msg::Int64 & out)
 {
-  out.data = *reinterpret_cast<int64_t *>(in[0]);
+  if (in.size() < sizeof(out.data)) {
+    throw std::invalid_argument("Input buffer is too small for Int64");
+  }
+  std::memcpy(&out.data, in.data(), sizeof(out.data));
 }
 
 /*
@@ -127,22 +161,34 @@ void to_msg(const std::vector<uint8_t> & in, std_msgs::msg::Int64 & out)
  */
 void to_msg(const std::vector<uint8_t> & in, std_msgs::msg::UInt8 & out)
 {
-  out.data = *reinterpret_cast<uint8_t *>(in[0]);
+  if (in.size() < sizeof(out.data)) {
+    throw std::invalid_argument("Input buffer is too small for UInt8");
+  }
+  std::memcpy(&out.data, in.data(), sizeof(out.data));
 }
 
 void to_msg(const std::vector<uint8_t> & in, std_msgs::msg::UInt16 & out)
 {
-  out.data = *reinterpret_cast<uint16_t *>(in[0]);
+  if (in.size() < sizeof(out.data)) {
+    throw std::invalid_argument("Input buffer is too small for UInt16");
+  }
+  std::memcpy(&out.data, in.data(), sizeof(out.data));
 }
 
 void to_msg(const std::vector<uint8_t> & in, std_msgs::msg::UInt32 & out)
 {
-  out.data = *reinterpret_cast<uint32_t *>(in[0]);
+  if (in.size() < sizeof(out.data)) {
+    throw std::invalid_argument("Input buffer is too small for UInt32");
+  }
+  std::memcpy(&out.data, in.data(), sizeof(out.data));
 }
 
 void to_msg(const std::vector<uint8_t> & in, std_msgs::msg::UInt64 & out)
 {
-  out.data = *reinterpret_cast<uint64_t *>(in[0]);
+  if (in.size() < sizeof(out.data)) {
+    throw std::invalid_argument("Input buffer is too small for UInt64");
+  }
+  std::memcpy(&out.data, in.data(), sizeof(out.data));
 }
 
 /*
@@ -151,12 +197,18 @@ void to_msg(const std::vector<uint8_t> & in, std_msgs::msg::UInt64 & out)
  */
 void to_msg(const std::vector<uint8_t> & in, std_msgs::msg::Float32 & out)
 {
-  out.data = *reinterpret_cast<float *>(in[0]);
+  if (in.size() < sizeof(out.data)) {
+    throw std::invalid_argument("Input buffer is too small for Float32");
+  }
+  std::memcpy(&out.data, in.data(), sizeof(out.data));
 }
 
 void to_msg(const std::vector<uint8_t> & in, std_msgs::msg::Float64 & out)
 {
-  out.data = *reinterpret_cast<double *>(in[0]);
+  if (in.size() < sizeof(out.data)) {
+    throw std::invalid_argument("Input buffer is too small for Float64");
+  }
+  std::memcpy(&out.data, in.data(), sizeof(out.data));
 }
 
 }  // namespace common

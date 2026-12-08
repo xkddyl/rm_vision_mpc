@@ -16,7 +16,9 @@
 #define SERIAL_DRIVER__SERIAL_PORT_HPP_
 
 #include <array>
+#include <deque>
 #include <functional>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -33,49 +35,25 @@ namespace serial_driver
 
 using Functor = std::function<void (std::vector<uint8_t> &)>;
 
-enum class FlowControl
-{
-  NONE,
-  HARDWARE,
-  SOFTWARE
-};
+enum class FlowControl { NONE, HARDWARE, SOFTWARE };
 
-enum class Parity
-{
-  NONE,
-  ODD,
-  EVEN
-};
+enum class Parity { NONE, ODD, EVEN };
 
-enum class StopBits
-{
-  ONE,
-  ONE_POINT_FIVE,
-  TWO
-};
+enum class StopBits { ONE, ONE_POINT_FIVE, TWO };
 
 class SerialPortConfig
 {
 public:
   /// \brief Default constructor
   SerialPortConfig(
-    uint32_t baud_rate,
-    FlowControl flow_control,
-    Parity parity,
+    uint32_t baud_rate, FlowControl flow_control, Parity parity,
     StopBits stop_bits)
-  : m_baud_rate{baud_rate},
-    m_flow_control{flow_control},
-    m_parity{parity},
-    m_stop_bits{stop_bits}
-  {
-  }
+  : m_baud_rate{baud_rate}, m_flow_control{flow_control}, m_parity{parity},
+    m_stop_bits{stop_bits} {}
 
   /// \brief Function that returns the configured buad rate
   /// \returns The configured buad rate in bps
-  uint32_t get_baud_rate() const
-  {
-    return m_baud_rate;
-  }
+  uint32_t get_baud_rate() const {return m_baud_rate;}
 
   /// \brief Function that returns the configured baud rate as an ASIO object
   /// \returns The configured baud rate as an ASIO baud_rate object
@@ -86,10 +64,7 @@ public:
 
   /// \breif Function that returns the configured flow control
   /// \returns The configured flow control type
-  FlowControl get_flow_control() const
-  {
-    return m_flow_control;
-  }
+  FlowControl get_flow_control() const {return m_flow_control;}
 
   /// \breif Function that returns the configured flow control as an ASIO object
   /// \returns The configured flow control type as an ASIO flow_control object
@@ -110,10 +85,7 @@ public:
 
   /// \brief Function that returns the configured parity type
   /// \returns The configured parity type
-  Parity get_parity() const
-  {
-    return m_parity;
-  }
+  Parity get_parity() const {return m_parity;}
 
   /// \brief Function that returns the configured parity type as an ASIO object
   /// \returns The configured parity type as an ASIO parity object
@@ -134,10 +106,7 @@ public:
 
   /// \brief Function that returns the configured stop bits
   /// \returns The configured stop bits
-  StopBits get_stop_bits() const
-  {
-    return m_stop_bits;
-  }
+  StopBits get_stop_bits() const {return m_stop_bits;}
 
   /// \brief Function that returns the configured stop bits as an ASIO object
   /// \returns The configured stop bits as an ASIO stop_bits object
@@ -171,8 +140,7 @@ public:
   /// \param[in] device_name The name of the serial device in the OS
   /// \param[in] serial_port_config Configuration options for the serial port
   SerialPort(
-    const IoContext & ctx,
-    const std::string & device_name,
+    const IoContext & ctx, const std::string & device_name,
     const SerialPortConfig serial_port_config);
   ~SerialPort();
 
@@ -184,7 +152,8 @@ public:
   std::string device_name() const;
 
   /// \brief Function to return the stored serial port configuration
-  /// \returns SerialPortConfig object representing the stored serial port configuration
+  /// \returns SerialPortConfig object representing the stored serial port
+  /// configuration
   SerialPortConfig serial_port_config() const;
 
   /// \brief Function to open the serial port as-configured
@@ -223,6 +192,7 @@ private:
   void async_receive_handler(
     const asio::error_code & error,
     size_t bytes_transferred);
+  void async_send_next();
 
   const IoContext & m_ctx;
   std::string m_device_name;
@@ -231,6 +201,9 @@ private:
   Functor m_func;
   static constexpr size_t m_recv_buffer_size{2048};
   std::vector<uint8_t> m_recv_buffer;
+  std::deque<std::vector<uint8_t>> m_send_queue;
+  std::mutex m_send_mutex;
+  bool m_send_in_progress{false};
 };
 
 }  // namespace serial_driver

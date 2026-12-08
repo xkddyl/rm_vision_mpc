@@ -15,6 +15,9 @@
 // Developed by LeoDrive, 2021
 #include <gtest/gtest.h>
 
+#include <atomic>
+#include <chrono>
+#include <thread>
 #include <vector>
 
 #include "udp_driver/udp_socket.hpp"
@@ -123,6 +126,40 @@ TEST(UdpDataTest, NonBlockingSendReceiveTest)
   receiver.close();
   EXPECT_EQ(receiver.isOpen(), false);
 
+  ctx.waitForExit();
+}
+
+TEST(UdpDataTest, AsyncSendOwnsShortLivedBuffer)
+{
+  constexpr uint16_t owned_buffer_port = 8001;
+  IoContext ctx(1);
+  UdpSocket sender(ctx, ip, owned_buffer_port);
+  UdpSocket receiver(ctx, ip, owned_buffer_port);
+
+  sender.open();
+  receiver.open();
+  receiver.bind();
+
+  std::atomic<int> received_bytes{0};
+  receiver.asyncReceive(
+    [&received_bytes](const std::vector<uint8_t> & buffer) {
+      received_bytes = static_cast<int>(buffer.size());
+    });
+
+  {
+    std::vector<uint8_t> short_lived_buffer(64, 0x5A);
+    sender.asyncSend(short_lived_buffer);
+  }
+
+  const auto deadline =
+    std::chrono::steady_clock::now() + std::chrono::seconds(1);
+  while (received_bytes.load() == 0 && std::chrono::steady_clock::now() < deadline) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+  }
+
+  EXPECT_EQ(received_bytes.load(), 64);
+  sender.close();
+  receiver.close();
   ctx.waitForExit();
 }
 
