@@ -1,0 +1,3 @@
+-r common.txt
+jax==0.9.0.1
+jaxlib==0.9.0.1

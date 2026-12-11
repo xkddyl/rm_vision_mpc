@@ -1,0 +1,6 @@
+.venv-cpu/
+.venv-gpu/
+__pycache__/
+.pytest_cache/
+runs/
+evidence/resolved-*.txt
